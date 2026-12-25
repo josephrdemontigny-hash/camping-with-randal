@@ -16,48 +16,13 @@ function angDiff(a, b) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d
 
 const params = new URLSearchParams(location.search);
 
-// ---------------------------------------------------------------- renderer (low-res retro)
+// ---------------------------------------------------------------- renderer (clean, full resolution)
 const canvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(1);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-const INTERNAL_H = 300;
-let RW = 1, RH = 1;
-const rt = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
-rt.texture.generateMipmaps = false;
-
-const postScene = new THREE.Scene();
-const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const postMat = new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: rt.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uFade: { value: 1 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: [
-    'uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uFade; varying vec2 vUv;',
-    'float bayer(vec2 p){',
-    '  int x = int(mod(p.x, 4.0)); int y = int(mod(p.y, 4.0));',
-    '  int i = x + y * 4;',
-    '  float m[16]; m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;',
-    '  for (int k = 0; k < 16; k++) { if (k == i) return m[k] / 16.0 - 0.5; } return 0.0;',
-    '}',
-    'void main(){',
-    '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
-    '  float l = dot(c, vec3(0.3, 0.5, 0.2));',
-    '  c = mix(vec3(l), c, 1.08);',
-    '  c *= vec3(1.04, 1.0, 0.93);',
-    '  float d = bayer(floor(vUv * uRes)) * 0.045;',
-    '  c += d;',
-    '  c = floor(c * 22.0 + 0.5) / 22.0;',
-    '  vec2 q = vUv - 0.5; float v = 1.0 - dot(q, q) * 0.55;',
-    '  c *= v;',
-    '  gl_FragColor = vec4(c * uFade, 1.0);',
-    '#include <colorspace_fragment>',
-    '}'
-  ].join('\n'),
-  depthTest: false, depthWrite: false,
-});
-postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.5, 400);
@@ -65,16 +30,13 @@ let viewH = 20;
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  RH = INTERNAL_H; RW = Math.max(2, Math.round(INTERNAL_H * w / h));
-  renderer.setSize(RW, RH, false);
-  rt.setSize(RW, RH);
-  postMat.uniforms.uRes.value.set(RW, RH);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // fit the campsite: portrait fits the width, landscape fits the height
   const halfW = 9.6;
   viewH = camera.aspect < 1 ? (2 * halfW / camera.aspect) : 19;
   updateOrtho();
-  snapUniforms.uSnap.value.set(RW / 2, RH / 2);
 }
 function updateOrtho() {
   const zh = viewH / 2 * (cam.dist / 24), zw = zh * camera.aspect;
@@ -83,32 +45,26 @@ function updateOrtho() {
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 
-// ---------------------------------------------------------------- materials + slight vertex snapping (PS1 wobble)
-const snapUniforms = { uSnap: { value: new THREE.Vector2(160, 150) }, uSnapAmt: { value: 0.55 } };
-function snapify(mat) {
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uSnap = snapUniforms.uSnap;
-    shader.uniforms.uSnapAmt = snapUniforms.uSnapAmt;
-    shader.vertexShader = 'uniform vec2 uSnap;\nuniform float uSnapAmt;\n' + shader.vertexShader.replace('#include <project_vertex>',
-      '#include <project_vertex>\nvec2 sp = gl_Position.xy / gl_Position.w;\nvec2 sn = floor(sp * uSnap + 0.5) / uSnap;\ngl_Position.xy = mix(sp, sn, uSnapAmt) * gl_Position.w;');
-  };
-  mat.customProgramCacheKey = () => 'snap';
-  return mat;
-}
+// ---------------------------------------------------------------- materials
 const matCache = new Map();
 function mat(color, o = {}) {
   const key = color + JSON.stringify(o);
   if (matCache.has(key)) return matCache.get(key);
-  const m = snapify(new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: true }, o)));
+  const m = new THREE.MeshLambertMaterial(Object.assign({ color, flatShading: false }, o));
   matCache.set(key, m);
   return m;
 }
-const VC_MAT = snapify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+const VC_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
 
 const _c = new THREE.Color();
 function paint(geo, color) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  if (g !== geo) geo.dispose();
+  let g = geo;
+  if (!g.index) {
+    const n = g.attributes.position.count;
+    const idx = n > 65535 ? new Uint32Array(n) : new Uint16Array(n);
+    for (let i = 0; i < n; i++) idx[i] = i;
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+  }
   _c.set(color);
   const n = g.attributes.position.count;
   const arr = new Float32Array(n * 3);
@@ -148,7 +104,7 @@ const C = {
   water: 0x4f7f8c, waterDeep: 0x3c6675,
   steel: 0x4a4642, steelLight: 0x6a6560, concrete: 0xb3ada2, wood: 0x9a7048, woodDark: 0x6e4d30, plank: 0xa87a4c,
   logEnd: 0xc9a26e, metalBrown: 0x5a3e2a,
-  jeep: 0xa3a6a8, jeepDark: 0x6f7274, subaru: 0x23262a, subaruDark: 0x1a1c1f, black: 0x1c1c1e, tire: 0x232323, glass: 0x2e3a42,
+  jeep: 0x6a6e72, jeepDark: 0x4e5256, subaru: 0x23262a, subaruDark: 0x1a1c1f, black: 0x1c1c1e, tire: 0x232323, glass: 0x2e3a42,
   red: 0xb8322a, towRed: 0xc8281e,
   fly: 0x4e2e26, flyDark: 0x3d231d, cream: 0xdcc9a0, mesh: 0x2b2b2b, footprint: 0x4b4f45, tarp: 0x5d6b4a, tarpDark: 0x4c593c,
 };
@@ -159,7 +115,8 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 1.6);
 sun.position.set(14, 24, 10);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 3;
 sun.shadow.camera.left = -26; sun.shadow.camera.right = 26; sun.shadow.camera.top = 26; sun.shadow.camera.bottom = -26;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
 sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03;
@@ -199,7 +156,7 @@ function groundTexture(kind) {
   }
   if (kind === 'grass') for (let i = 0; i < 300; i++) { g.fillStyle = 'rgba(40,70,25,0.25)'; g.fillRect(Math.floor(r() * s), Math.floor(r() * s), 1, 2 + Math.floor(r() * 2)); }
   const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
   t.colorSpace = THREE.SRGBColorSpace;
   t.repeat.set(34, 34);
   return t;
@@ -332,7 +289,7 @@ function generateSite(variation, weather) {
   const v = variation;
 
   const groundKind = v === 1 ? 'grass' : v === 0 ? 'forest' : v === 3 ? 'dirt' : 'forest';
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), snapify(new THREE.MeshLambertMaterial({ map: groundTexture(groundKind) })));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: groundTexture(groundKind) }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   siteGroup.add(ground);
 
@@ -347,15 +304,15 @@ function generateSite(variation, weather) {
     const px = Math.cos(a) * padRx * k, pz = Math.sin(a) * padRz * k;
     if (i === 0) padShape.moveTo(px, pz); else padShape.lineTo(px, pz);
   }
-  const padMesh = new THREE.Mesh(new THREE.ShapeGeometry(padShape, 4), snapify(new THREE.MeshLambertMaterial({ map: groundTexture(padKind), color: padKind === 'gravel' ? 0xffffff : 0xe8dcc8 })));
+  const padMesh = new THREE.Mesh(new THREE.ShapeGeometry(padShape, 4), new THREE.MeshLambertMaterial({ map: groundTexture(padKind), color: padKind === 'gravel' ? 0xffffff : 0xe8dcc8 }));
   padMesh.rotation.x = -Math.PI / 2; padMesh.position.y = 0.015; padMesh.receiveShadow = true;
   siteGroup.add(padMesh);
 
   const roadZ = 12.5; world.roadZ = roadZ;
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(120, 4.2), snapify(new THREE.MeshLambertMaterial({ map: groundTexture('gravel'), color: 0xd8d0c4 })));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(120, 4.2), new THREE.MeshLambertMaterial({ map: groundTexture('gravel'), color: 0xd8d0c4 }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, roadZ); road.receiveShadow = true; siteGroup.add(road);
   const spurX = rr(-2.5, 2.5);
-  const spur = new THREE.Mesh(new THREE.PlaneGeometry(3.6, roadZ - padRz + 1.5), snapify(new THREE.MeshLambertMaterial({ map: groundTexture('gravel'), color: 0xd8d0c4 })));
+  const spur = new THREE.Mesh(new THREE.PlaneGeometry(3.6, roadZ - padRz + 1.5), new THREE.MeshLambertMaterial({ map: groundTexture('gravel'), color: 0xd8d0c4 }));
   spur.rotation.x = -Math.PI / 2; spur.position.set(spurX, 0.012, (roadZ + padRz - 1) / 2 + 0.3); spur.receiveShadow = true; siteGroup.add(spur);
   world.spurX = spurX;
 
@@ -397,7 +354,7 @@ function generateSite(variation, weather) {
   if (v === 1) {
     const shore = -padRz - rr(2.5, 4);
     world.water.push({ type: 'half', axis: 'z', at: shore, side: -1 });
-    const lake = new THREE.Mesh(new THREE.PlaneGeometry(260, 130), snapify(new THREE.MeshLambertMaterial({ color: C.water })));
+    const lake = new THREE.Mesh(new THREE.PlaneGeometry(260, 130), new THREE.MeshLambertMaterial({ color: C.water }));
     lake.rotation.x = -Math.PI / 2; lake.position.set(0, 0.02, shore - 65); siteGroup.add(lake);
     for (let i = 0; i < 26; i++) { const x = rr(-22, 22); boulderParts(decor, x, shore + rr(-0.3, 0.8), rr(0.2, 0.5), false); }
     for (let i = 0; i < 60; i++) { const x = rr(-24, 24), z = rr(shore + 1, 24); if (Math.abs(x) < padRx && Math.abs(z) < padRz) continue; if (z > roadZ - 2 && z < roadZ + 2) continue; bushParts(decor, x, z, rr(0.15, 0.3)); }
@@ -406,7 +363,7 @@ function generateSite(variation, weather) {
   } else if (v === 2) {
     const bank = -padRx - rr(2.5, 4);
     world.water.push({ type: 'half', axis: 'x', at: bank, side: -1 });
-    const river = new THREE.Mesh(new THREE.PlaneGeometry(60, 260), snapify(new THREE.MeshLambertMaterial({ color: 0x5b8f96 })));
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(60, 260), new THREE.MeshLambertMaterial({ color: 0x5b8f96 }));
     river.rotation.x = -Math.PI / 2; river.position.set(bank - 30, 0.02, 0); siteGroup.add(river);
     for (let i = 0; i < 22; i++) { const z = rr(-24, 24); const x = bank + rr(-1.2, 1.0); const s = rr(0.35, 0.9); boulderParts(decor, x, z, s, rng() < 0.4); if (x > bank + 0.3) world.obstacles.push({ x, z, r: s, kind: 'rock' }); }
     for (let i = 0; i < 5; i++) { const x = rr(bank + 1.5, bank + 4), z = rr(-8, 8); if (Math.abs(z) < padRz && Math.abs(x) < padRx) continue; const s = rr(0.4, 0.8); boulderParts(decor, x, z, s, true); world.obstacles.push({ x, z, r: s, kind: 'rock' }); }
@@ -527,7 +484,7 @@ function buildJeep() { // grey Jeep Cherokee Trailhawk, faces +x
   g.add(M(new THREE.BoxGeometry(4.66, 0.22, 1.9), 0x2a2a2c, 0, 0.46, 0));         // black cladding / rock rails
   g.add(M(new THREE.BoxGeometry(1.35, 0.16, 1.8), grey, 1.62, 1.14, 0));          // hood
   g.add(M(new THREE.BoxGeometry(2.55, 0.74, 1.74), grey, -0.45, 1.44, 0));        // cabin
-  g.add(M(new THREE.BoxGeometry(2.7, 0.08, 1.66), 0x9a9da0, -0.45, 1.84, 0));     // roof
+  g.add(M(new THREE.BoxGeometry(2.7, 0.08, 1.66), 0x5c6064, -0.45, 1.84, 0));     // roof
   // windows
   g.add(M(new THREE.BoxGeometry(0.06, 0.56, 1.62), C.glass, 0.84, 1.45, 0, { rz: -0.42 }));  // windshield
   g.add(M(new THREE.BoxGeometry(0.06, 0.54, 1.62), C.glass, -1.74, 1.45, 0, { rz: 0.25 }));  // rear glass
@@ -697,12 +654,12 @@ function checkerTexture() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 32;
   const c = cv.getContext('2d');
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.fillStyle = (x + y) % 2 ? '#f2ece0' : '#b8302a'; c.fillRect(x * 8, y * 8, 8, 8); }
-  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 function buildTablecloth() {
   const g = new THREE.Group();
-  const m = snapify(new THREE.MeshLambertMaterial({ map: checkerTexture() }));
+  const m = new THREE.MeshLambertMaterial({ map: checkerTexture() });
   const top = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.02, 0.86), m); top.position.y = 0.8; top.receiveShadow = true; g.add(top);
   for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 0.02), m); d.position.set(0, 0.72, s * 0.43); g.add(d); }
   for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.86), m); d.position.set(s * 0.65, 0.72, 0); g.add(d); }
@@ -1341,8 +1298,8 @@ function buildMenu() {
 let iconRenderer = null, iconScene = null, iconCam = null;
 function renderIcon(cv, type) {
   if (!iconRenderer) {
-    iconRenderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
-    iconRenderer.setSize(48, 48, false); iconRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    iconRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    iconRenderer.setSize(96, 96, false); iconRenderer.outputColorSpace = THREE.SRGBColorSpace;
     iconScene = new THREE.Scene();
     iconScene.add(new THREE.HemisphereLight(0xffffff, 0x665544, 1.2));
     const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(3, 5, 4); iconScene.add(dl);
@@ -1857,10 +1814,7 @@ function frame() {
   audio.update(dt);
   updateNameTag();
   if (rotHandle.visible) rotHandle.rotation.y = elapsed * 0.8;
-  renderer.setRenderTarget(rt);
   renderer.render(scene, camera);
-  renderer.setRenderTarget(null);
-  renderer.render(postScene, postCam);
 }
 
 // ---------------------------------------------------------------- boot

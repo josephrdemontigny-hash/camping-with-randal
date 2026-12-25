@@ -12,24 +12,22 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <style>
-@font-face { font-family: 'PressStart'; src: url('fonts/pressstart2p.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: 'Pixelify'; src: url('fonts/pixelify.ttf') format('truetype'); font-display: swap; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d241c; position: fixed; inset: 0; }
-body { font-family: 'Pixelify', 'PressStart', monospace; color: #f4e8cf; touch-action: none; }
-#gl { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; display: block; touch-action: none; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f4e8cf; touch-action: none; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #ui { position: absolute; inset: 0; pointer-events: none; }
-.panel { background: rgba(38, 30, 24, 0.86); border: 3px solid #1a1410; box-shadow: inset 0 0 0 2px #8a6a45, 3px 3px 0 rgba(0,0,0,0.35); }
-button { font-family: 'Pixelify', monospace; font-weight: 700; color: #f7ecd4; background: #6b4a2e; border: 3px solid #1a1410; box-shadow: inset 0 0 0 2px #a67c4e, 2px 2px 0 rgba(0,0,0,0.4); padding: 6px 10px; font-size: 19px; line-height: 1.1; min-height: 46px; min-width: 46px; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
-button:active { transform: translate(2px, 2px); box-shadow: inset 0 0 0 2px #a67c4e; }
-button.primary { background: #c4622d; box-shadow: inset 0 0 0 2px #e8905a, 2px 2px 0 rgba(0,0,0,0.4); }
+.panel { background: rgba(32, 28, 24, 0.78); border: 1px solid rgba(255, 236, 210, 0.18); border-radius: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.28); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+button { font-family: inherit; font-weight: 700; color: #f7ecd4; background: #6b4a2e; border: 1px solid rgba(255, 236, 210, 0.22); border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.28); padding: 6px 10px; font-size: 19px; line-height: 1.1; min-height: 46px; min-width: 46px; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+button:active { transform: scale(0.97); }
+button.primary { background: #c4622d; }
 button.small { font-size: 16px; min-height: 42px; }
 button[disabled] { opacity: 0.45; }
 .hidden { display: none !important; }
 
 #top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 8px; right: 8px; display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
-#prompt { padding: 8px 12px; font-family: 'PressStart', monospace; font-size: 11px; line-height: 1.5; max-width: 58vw; }
-#prompt .sub { font-family: 'Pixelify', monospace; font-size: 16px; color: #e8c98f; display: block; margin-top: 3px; }
+#prompt { padding: 8px 12px; font-family: inherit; font-size: 16px; font-weight: 650; line-height: 1.5; max-width: 58vw; }
+#prompt .sub { font-family: inherit; font-size: 16px; color: #e8c98f; display: block; margin-top: 3px; }
 #topbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 #topbtns button { font-size: 16px; padding: 4px 8px; }
 
@@ -42,29 +40,29 @@ button[disabled] { opacity: 0.45; }
 #actions button { font-size: 18px; }
 
 #menu { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 10px calc(env(safe-area-inset-bottom, 0px) + 10px); pointer-events: auto; max-height: 62vh; display: flex; flex-direction: column; }
-#menu h2 { margin: 0 0 6px; font-family: 'PressStart', monospace; font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
+#menu h2 { margin: 0 0 6px; font-family: inherit; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
 #menuGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 2px; }
 #menuGrid button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; font-size: 15px; padding: 5px 3px; min-height: 96px; }
 #menuGrid span { line-height: 1.05; }
-#menuGrid canvas { width: 48px; height: 48px; image-rendering: pixelated; background: rgba(0,0,0,0.18); }
+#menuGrid canvas { width: 48px; height: 48px; background: rgba(0,0,0,0.18); }
 #menuGrid button.placed { opacity: 0.55; }
 #menuGrid button.placed::after { content: 'placed'; font-size: 12px; color: #e8c98f; }
 
 #toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); padding: 6px 12px; font-size: 18px; max-width: 90vw; text-align: center; transition: opacity 0.3s; }
-#nametag { position: absolute; padding: 3px 8px; font-family: 'PressStart', monospace; font-size: 10px; transform: translate(-50%, -100%); white-space: nowrap; }
+#nametag { position: absolute; padding: 4px 10px; font-family: inherit; font-size: 14px; transform: translate(-50%, -100%); white-space: nowrap; }
 
 #start { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 26, 20, 0.55); pointer-events: auto; }
 #start .box { padding: 18px 20px; text-align: center; max-width: 92vw; }
-#start h1 { font-family: 'PressStart', monospace; font-size: 18px; margin: 0 0 10px; color: #f2c27a; text-shadow: 3px 3px 0 #3a2416; }
+#start h1 { font-family: inherit; font-size: 26px; margin: 0 0 10px; color: #f2c27a; text-shadow: 0 2px 8px rgba(0,0,0,0.35); }
 #start p { font-size: 19px; margin: 6px 0 14px; line-height: 1.25; }
-#loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'PressStart', monospace; font-size: 12px; background: #1d241c; }
+#loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: inherit; font-size: 16px; background: #1d241c; }
 
 @media (orientation: landscape) {
   #menu { max-height: 78vh; }
   #menuGrid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   #tip { top: calc(env(safe-area-inset-top, 0px) + 62px); }
 }
-@media (max-width: 380px) { #prompt { font-size: 9px; } button { font-size: 16px; } }
+@media (max-width: 380px) { #prompt { font-size: 14px; } button { font-size: 16px; } }
 </style>
 </head>
 <body>
