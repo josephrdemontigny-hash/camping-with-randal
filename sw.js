@@ -1,4 +1,4 @@
-const CACHE = 'camping-v2';
+const CACHE = 'camping-v3';
 const FILES = ['./', 'index.html', 'game.js', 'vendor/three.module.min.js', 'vendor/BufferGeometryUtils.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });

@@ -34,8 +34,16 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // fit the campsite: portrait fits the width, landscape fits the height
-  const halfW = 9.6;
-  viewH = camera.aspect < 1 ? (2 * halfW / camera.aspect) : 19;
+  const halfW = 13.6;
+  viewH = camera.aspect < 1 ? (2 * halfW / camera.aspect) : 27;
+  if (world.pad && world.pad.rx > 12 && typeof defaultDist === 'function' && typeof cam !== 'undefined') {
+    const nd = defaultDist();
+    const prev = cam.distTarget;
+    const wasDefault = Math.abs(prev - (zoomLimits.min / 0.55)) < 0.6;
+    zoomLimits.min = nd * 0.55;
+    zoomLimits.max = nd * 2.1;
+    if (wasDefault) { cam.distTarget = nd; cam.dist = nd; }
+  }
   updateOrtho();
 }
 function updateOrtho() {
@@ -104,7 +112,7 @@ const C = {
   water: 0x4f7f8c, waterDeep: 0x3c6675,
   steel: 0x4a4642, steelLight: 0x6a6560, concrete: 0xb3ada2, wood: 0x9a7048, woodDark: 0x6e4d30, plank: 0xa87a4c,
   logEnd: 0xc9a26e, metalBrown: 0x5a3e2a,
-  jeep: 0x6a6e72, jeepDark: 0x4e5256, subaru: 0x23262a, subaruDark: 0x1a1c1f, black: 0x1c1c1e, tire: 0x232323, glass: 0x2e3a42,
+  jeep: 0x3a3d40, jeepDark: 0x2a2d30, subaru: 0x8e9296, subaruDark: 0x6e7276, black: 0x1c1c1e, tire: 0x232323, glass: 0x2e3a42,
   red: 0xb8322a, towRed: 0xc8281e,
   fly: 0x4e2e26, flyDark: 0x3d231d, cream: 0xdcc9a0, mesh: 0x2b2b2b, footprint: 0x4b4f45, tarp: 0x5d6b4a, tarpDark: 0x4c593c,
 };
@@ -117,8 +125,8 @@ sun.position.set(14, 24, 10);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.radius = 3;
-sun.shadow.camera.left = -26; sun.shadow.camera.right = 26; sun.shadow.camera.top = 26; sun.shadow.camera.bottom = -26;
-sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
+sun.shadow.camera.left = -58; sun.shadow.camera.right = 58; sun.shadow.camera.top = 58; sun.shadow.camera.bottom = -58;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 140;
 sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03;
 scene.add(sun); scene.add(sun.target);
 const fireLight = new THREE.PointLight(0xff8a3a, 0, 9, 1.6);
@@ -130,10 +138,10 @@ const world = {
   obstacles: [],
   water: [],
   pad: { x: 0, z: 0, rx: 7, rz: 6 },
-  bounds: 10.5,
+  bounds: 15.2,
   anchors: [],
   fire: new THREE.Vector3(), table: { x: 0, z: 0, rot: 0 },
-  roadZ: 12.5,
+  roadZ: 17.2,
 };
 let siteGroup = new THREE.Group(); scene.add(siteGroup);
 let fireFx = null;
@@ -294,7 +302,8 @@ function generateSite(variation, weather) {
   siteGroup.add(ground);
 
   const padKind = v === 1 ? 'grass' : (v === 3 || v === 4) ? 'dirt' : 'gravel';
-  const padRx = rr(6.6, 7.8), padRz = rr(5.6, 6.6);
+  const padRx = rr(14.6, 15.8), padRz = rr(12.6, 13.6);
+  world.bounds = Math.max(padRx, padRz) + 5.5;
   world.pad = { x: 0, z: 0, rx: padRx, rz: padRz };
   const padShape = new THREE.Shape();
   const segs = 22;
@@ -308,7 +317,7 @@ function generateSite(variation, weather) {
   padMesh.rotation.x = -Math.PI / 2; padMesh.position.y = 0.015; padMesh.receiveShadow = true;
   siteGroup.add(padMesh);
 
-  const roadZ = 12.5; world.roadZ = roadZ;
+  const roadZ = Math.max(21.5, padRz + 8.2); world.roadZ = roadZ;
   const road = new THREE.Mesh(new THREE.PlaneGeometry(120, 4.2), new THREE.MeshLambertMaterial({ map: groundTexture('gravel'), color: 0xd8d0c4 }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, roadZ); road.receiveShadow = true; siteGroup.add(road);
   const spurX = rr(-2.5, 2.5);
@@ -316,15 +325,15 @@ function generateSite(variation, weather) {
   spur.rotation.x = -Math.PI / 2; spur.position.set(spurX, 0.012, (roadZ + padRz - 1) / 2 + 0.3); spur.receiveShadow = true; siteGroup.add(spur);
   world.spurX = spurX;
 
-  const fx = rr(-1.6, 0.2), fz = rr(-1.2, 0.4);
+  const fx = rr(-2.4, 0.6), fz = rr(-2.6, -0.4);
   world.fire.set(fx, 0, fz);
   const fireType = rng() < 0.55 ? 'steel' : 'rocks';
   world.fireType = fireType;
   if (fireType === 'steel') fireRingSteel(parts, fx, fz); else fireRingRocks(parts, fx, fz);
   world.obstacles.push({ x: fx, z: fz, r: 0.75, kind: 'fire' });
   let tx = 3, tz = 2, tries = 0;
-  do { const a = rr(0, TAU); tx = fx + Math.cos(a) * rr(3.0, 3.8); tz = fz + Math.sin(a) * rr(2.6, 3.2); tries++; }
-  while ((Math.abs(tx) > padRx - 1.6 || Math.abs(tz) > padRz - 1.6) && tries < 30);
+  do { const a = rr(0, TAU); tx = fx + Math.cos(a) * rr(7.6, 9.2); tz = fz + Math.sin(a) * rr(6.6, 8.0); tries++; }
+  while ((Math.abs(tx) > padRx - 2.6 || Math.abs(tz) > padRz - 2.6) && tries < 40);
   const trot = Math.atan2(fx - tx, fz - tz) + Math.PI / 2;
   world.table = { x: tx, z: tz, rot: trot };
   if (rng() < 0.7) parts.push(P(new THREE.BoxGeometry(3.3, 0.06, 3.1), C.concrete, tx, 0.03, tz, 0, trot, 0));
@@ -471,70 +480,130 @@ function updateRain(dt) {
 }
 
 // ---------------------------------------------------------------- vehicles
-function wheel(g, x, z, r, w, rim) {
-  const t = M(new THREE.CylinderGeometry(r, r, w, 10), C.tire, x, r, z, { rz: Math.PI / 2 });
-  g.add(t);
-  const h = M(new THREE.CylinderGeometry(r * 0.55, r * 0.55, w + 0.02, 6), rim, x, r, z, { rz: Math.PI / 2 });
-  g.add(h);
+function wheel(g, x, z, r, w) {
+  const tire = M(new THREE.CylinderGeometry(r, r, w, 16), 0x1b1b1d, x, r, z, { rz: Math.PI / 2 });
+  g.add(tire);
+  const side = Math.sign(z) || 1;
+  const rim = M(new THREE.CylinderGeometry(r * 0.62, r * 0.62, w * 0.55, 12), 0x3c4044, x, r, z + side * w * 0.18, { rz: Math.PI / 2 });
+  g.add(rim);
+  const hub = M(new THREE.CylinderGeometry(r * 0.2, r * 0.2, w * 0.62, 8), 0x8a8e92, x, r, z + side * w * 0.2, { rz: Math.PI / 2 });
+  g.add(hub);
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * TAU;
+    const spoke = M(new THREE.BoxGeometry(r * 0.12, r * 0.5, w * 0.2), 0x9aa0a4, x + Math.cos(a) * r * 0.32, r + Math.sin(a) * r * 0.32, z + side * w * 0.28);
+    spoke.rotation.z = a - Math.PI / 2;
+    g.add(spoke);
+  }
 }
-function buildJeep() { // grey Jeep Cherokee Trailhawk, faces +x
+function bodyFromProfile(points, width, bevel) {
+  const sh = new THREE.Shape();
+  points.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]));
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: width, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 8 });
+  geo.translate(0, 0, -width / 2);
+  return geo;
+}
+function archPoints(cx, r, yBase) {
+  const pts = [];
+  const steps = 8;
+  for (let i = 0; i <= steps; i++) {
+    const a = Math.PI - i / steps * Math.PI;
+    pts.push([cx + Math.cos(a) * r, Math.max(yBase, yBase + Math.sin(a) * r)]);
+  }
+  return pts;
+}
+function buildJeep() { // dark grey Jeep Cherokee Trailhawk, faces +x
   const g = new THREE.Group();
-  const grey = C.jeep;
-  g.add(M(new THREE.BoxGeometry(4.6, 0.62, 1.86), grey, 0, 0.78, 0));            // lower body
-  g.add(M(new THREE.BoxGeometry(4.66, 0.22, 1.9), 0x2a2a2c, 0, 0.46, 0));         // black cladding / rock rails
-  g.add(M(new THREE.BoxGeometry(1.35, 0.16, 1.8), grey, 1.62, 1.14, 0));          // hood
-  g.add(M(new THREE.BoxGeometry(2.55, 0.74, 1.74), grey, -0.45, 1.44, 0));        // cabin
-  g.add(M(new THREE.BoxGeometry(2.7, 0.08, 1.66), 0x5c6064, -0.45, 1.84, 0));     // roof
-  // windows
-  g.add(M(new THREE.BoxGeometry(0.06, 0.56, 1.62), C.glass, 0.84, 1.45, 0, { rz: -0.42 }));  // windshield
-  g.add(M(new THREE.BoxGeometry(0.06, 0.54, 1.62), C.glass, -1.74, 1.45, 0, { rz: 0.25 }));  // rear glass
-  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(2.3, 0.5, 0.04), C.glass, -0.42, 1.47, s * 0.875));
-  // grille + headlights
-  g.add(M(new THREE.BoxGeometry(0.08, 0.42, 0.95), 0x1a1a1c, 2.32, 0.98, 0));
-  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.08, 0.22, 0.36), 0xd8dde0, 2.32, 1.02, s * 0.68));
-  g.add(M(new THREE.BoxGeometry(0.2, 0.3, 1.9), 0x2a2a2c, 2.3, 0.52, 0));          // front bumper
-  g.add(M(new THREE.BoxGeometry(0.2, 0.3, 1.9), 0x2a2a2c, -2.3, 0.52, 0));
-  for (const s of [-1, 1]) { // red tow hooks
-    g.add(M(new THREE.TorusGeometry(0.09, 0.035, 4, 8), C.towRed, 2.42, 0.46, s * 0.55, { ry: Math.PI / 2 }));
+  const grey = C.jeep, clad = 0x1c1d1f;
+  const yb = 0.5;
+  const pts = [];
+  pts.push([-2.28, yb]);
+  pts.push(...archPoints(-1.42, 0.56, yb));
+  pts.push(...archPoints(1.42, 0.56, yb));
+  pts.push([2.30, yb], [2.38, 0.78], [2.30, 1.02], [2.05, 1.12], [1.35, 1.18], [1.05, 1.24]);
+  pts.push([0.62, 1.68], [0.15, 1.78], [-1.15, 1.80], [-1.72, 1.74], [-2.05, 1.52], [-2.28, 1.18], [-2.36, 0.78]);
+  g.add(M(bodyFromProfile(pts, 1.72, 0.07), grey, 0, 0, 0));
+  // black lower cladding and rocker
+  const low = [];
+  low.push([-2.32, 0.34], [2.34, 0.34], [2.40, 0.52], [2.30, 0.62], [-2.30, 0.62], [-2.40, 0.50]);
+  g.add(M(bodyFromProfile(low, 1.86, 0.03), clad, 0, 0, 0));
+  // black fender flares
+  for (const x of [-1.42, 1.42]) for (const s of [-1, 1]) {
+    const flare = M(new THREE.TorusGeometry(0.58, 0.07, 6, 12, Math.PI), clad, x, 0.5, s * 0.98);
+    g.add(flare);
   }
-  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.06, 0.24, 0.3), 0x8a1e1a, -2.33, 1.0, s * 0.72)); // tail lights
-  // roof rails
+  // windows: raked windshield, side glass, rear hatch glass
+  const glass = 0x1a242c;
+  const ws = M(new THREE.BoxGeometry(0.05, 0.62, 1.52), glass, 0.84, 1.46, 0, { rz: -0.72 });
+  g.add(ws);
+  const rear = M(new THREE.BoxGeometry(0.05, 0.5, 1.46), glass, -1.92, 1.48, 0, { rz: 0.38 });
+  g.add(rear);
   for (const s of [-1, 1]) {
-    g.add(M(new THREE.BoxGeometry(2.4, 0.06, 0.06), C.black, -0.45, 1.98, s * 0.68));
-    for (const x of [-1.5, 0.6]) g.add(M(new THREE.BoxGeometry(0.08, 0.12, 0.08), C.black, x, 1.9, s * 0.68));
+    const side = prism([[-1.62, 1.28], [0.55, 1.28], [0.28, 1.68], [-1.48, 1.70]], 0.04);
+    g.add(M(side, glass, 0, 0, s * 0.88));
   }
-  // mirrors
-  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.16, 0.14, 0.22), grey, 0.75, 1.25, s * 1.02));
-  for (const x of [-1.45, 1.45]) for (const s of [-1, 1]) {
-    wheel(g, x, s * 0.92, 0.42, 0.32, 0x151517);
-    g.add(M(new THREE.BoxGeometry(1.05, 0.2, 0.12), 0x2a2a2c, x, 0.86, s * 0.93)); // fender flare
+  // seven-slot grille
+  g.add(M(new THREE.BoxGeometry(0.06, 0.40, 0.92), 0x111214, 2.36, 0.92, 0));
+  for (let i = 0; i < 7; i++) g.add(M(new THREE.BoxGeometry(0.03, 0.34, 0.045), 0x3a3d40, 2.40, 0.92, -0.36 + i * 0.12));
+  // slim headlights
+  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.06, 0.12, 0.42), 0xd5dde2, 2.34, 1.02, s * 0.66));
+  // black hood decal
+  g.add(M(new THREE.BoxGeometry(0.85, 0.02, 0.72), 0x141516, 1.62, 1.20, 0));
+  // bumpers
+  g.add(M(new THREE.BoxGeometry(0.22, 0.28, 1.78), clad, 2.32, 0.52, 0));
+  g.add(M(new THREE.BoxGeometry(0.18, 0.26, 1.76), clad, -2.32, 0.50, 0));
+  for (const s of [-1, 1]) g.add(M(new THREE.TorusGeometry(0.09, 0.032, 5, 10), C.towRed, 2.46, 0.46, s * 0.52, { ry: Math.PI / 2 }));
+  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.05, 0.28, 0.22), 0x7a1c1a, -2.34, 1.05, s * 0.74));
+  // black roof rails
+  for (const s of [-1, 1]) {
+    g.add(M(new THREE.BoxGeometry(2.15, 0.05, 0.06), 0x111214, -0.55, 1.90, s * 0.62));
+    for (const x of [-1.45, 0.35]) g.add(M(new THREE.BoxGeometry(0.07, 0.1, 0.07), 0x111214, x, 1.84, s * 0.62));
   }
-  g.userData.len = 4.8; g.userData.wid = 2.0;
+  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.18, 0.12, 0.2), grey, 0.78, 1.28, s * 1.02));
+  for (const x of [-1.42, 1.42]) for (const s of [-1, 1]) wheel(g, x, s * 0.86, 0.42, 0.30);
+  g.userData.len = 4.8; g.userData.wid = 2.05;
   return g;
 }
-function buildSubaru() { // dark Subaru Forester, faces +x
+function buildSubaru() { // lighter grey Subaru Forester, faces +x
   const g = new THREE.Group();
-  const col = C.subaru;
-  g.add(M(new THREE.BoxGeometry(4.5, 0.66, 1.82), col, 0, 0.8, 0));
-  g.add(M(new THREE.BoxGeometry(4.56, 0.2, 1.86), 0x141517, 0, 0.45, 0));
-  g.add(M(new THREE.BoxGeometry(1.25, 0.14, 1.76), col, 1.6, 1.18, 0, { rz: 0.06 }));
-  g.add(M(new THREE.BoxGeometry(2.75, 0.72, 1.72), col, -0.4, 1.47, 0));
-  g.add(M(new THREE.BoxGeometry(2.85, 0.08, 1.64), 0x2c2f33, -0.42, 1.86, 0));
-  g.add(M(new THREE.BoxGeometry(0.06, 0.56, 1.6), C.glass, 0.98, 1.47, 0, { rz: -0.5 }));
-  g.add(M(new THREE.BoxGeometry(0.06, 0.52, 1.6), C.glass, -1.8, 1.48, 0, { rz: 0.2 }));
-  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(2.5, 0.5, 0.04), C.glass, -0.38, 1.5, s * 0.865));
-  g.add(M(new THREE.BoxGeometry(0.08, 0.3, 1.05), 0x3a3d40, 2.27, 0.95, 0));
-  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.08, 0.18, 0.34), 0xd8dde0, 2.27, 1.04, s * 0.7));
-  g.add(M(new THREE.BoxGeometry(0.2, 0.34, 1.86), 0x1a1b1d, 2.25, 0.52, 0));
-  g.add(M(new THREE.BoxGeometry(0.2, 0.34, 1.86), 0x1a1b1d, -2.25, 0.52, 0));
-  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.06, 0.4, 0.22), 0x8a1e1a, -2.28, 1.1, s * 0.78));
-  for (const s of [-1, 1]) { // silver roof rails
-    g.add(M(new THREE.BoxGeometry(2.5, 0.05, 0.06), 0x8d9094, -0.42, 1.98, s * 0.66));
-    for (const x of [-1.5, 0.65]) g.add(M(new THREE.BoxGeometry(0.08, 0.1, 0.08), 0x8d9094, x, 1.91, s * 0.66));
+  const col = C.subaru, clad = 0x1a1b1d;
+  const yb = 0.48;
+  const pts = [];
+  pts.push([-2.22, yb]);
+  pts.push(...archPoints(-1.38, 0.52, yb));
+  pts.push(...archPoints(1.40, 0.52, yb));
+  pts.push([2.24, yb], [2.32, 0.76], [2.24, 1.06], [1.95, 1.16], [1.25, 1.22], [0.95, 1.28]);
+  pts.push([0.48, 1.78], [-0.1, 1.90], [-1.35, 1.92], [-1.85, 1.84], [-2.12, 1.55], [-2.26, 1.15], [-2.30, 0.76]);
+  g.add(M(bodyFromProfile(pts, 1.70, 0.08), col, 0, 0, 0));
+  const low = [];
+  low.push([-2.26, 0.32], [2.28, 0.32], [2.34, 0.50], [2.22, 0.60], [-2.22, 0.60], [-2.32, 0.48]);
+  g.add(M(bodyFromProfile(low, 1.84, 0.03), clad, 0, 0, 0));
+  for (const x of [-1.38, 1.40]) for (const s of [-1, 1]) {
+    g.add(M(new THREE.TorusGeometry(0.54, 0.055, 6, 12, Math.PI), clad, x, 0.48, s * 0.96));
   }
-  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.16, 0.14, 0.22), col, 0.85, 1.27, s * 1.0));
-  for (const x of [-1.4, 1.42]) for (const s of [-1, 1]) wheel(g, x, s * 0.9, 0.39, 0.28, 0x55585c);
-  g.userData.len = 4.7; g.userData.wid = 1.95;
+  const glass = 0x1a242c;
+  g.add(M(new THREE.BoxGeometry(0.05, 0.66, 1.5), glass, 0.72, 1.54, 0, { rz: -0.62 }));
+  g.add(M(new THREE.BoxGeometry(0.05, 0.58, 1.46), glass, -1.98, 1.52, 0, { rz: 0.28 }));
+  for (const s of [-1, 1]) {
+    const side = prism([[-1.78, 1.32], [0.42, 1.32], [0.12, 1.80], [-1.62, 1.82]], 0.04);
+    g.add(M(side, glass, 0, 0, s * 0.87));
+  }
+  // hexagonal grille
+  const hex = new THREE.CylinderGeometry(0.28, 0.28, 0.06, 6);
+  const hg = M(hex, 0x2a2d30, 2.30, 0.92, 0, { rz: Math.PI / 2 });
+  hg.scale.set(1, 1, 1.7);
+  g.add(hg);
+  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.06, 0.14, 0.40), 0xd5dde2, 2.28, 1.06, s * 0.68));
+  g.add(M(new THREE.BoxGeometry(0.2, 0.28, 1.76), clad, 2.26, 0.50, 0));
+  g.add(M(new THREE.BoxGeometry(0.18, 0.26, 1.74), clad, -2.24, 0.48, 0));
+  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.05, 0.42, 0.18), 0x7a1c1a, -2.26, 1.12, s * 0.78));
+  for (const s of [-1, 1]) {
+    g.add(M(new THREE.BoxGeometry(2.3, 0.045, 0.055), 0x2a2c2e, -0.55, 2.02, s * 0.62));
+    for (const x of [-1.5, 0.4]) g.add(M(new THREE.BoxGeometry(0.07, 0.1, 0.07), 0x2a2c2e, x, 1.95, s * 0.62));
+  }
+  for (const s of [-1, 1]) g.add(M(new THREE.BoxGeometry(0.16, 0.12, 0.2), col, 0.7, 1.32, s * 1.0));
+  for (const x of [-1.38, 1.40]) for (const s of [-1, 1]) wheel(g, x, s * 0.84, 0.40, 0.28);
+  g.userData.len = 4.7; g.userData.wid = 2.0;
   return g;
 }
 
@@ -1139,6 +1208,55 @@ function removeItem(it) {
   game.items = game.items.filter(i => i !== it);
   if (game.selected && game.selected.ref === it) select(null);
 }
+function hiddenBehindCars(x, z) {
+  const yaw = cam.yaw;
+  const cx = Math.sin(yaw), cz = Math.cos(yaw); // toward camera
+  const lx = Math.cos(yaw), lz = -Math.sin(yaw);
+  const depth = x * cx + z * cz;
+  for (const k of ['jeep', 'subaru']) {
+    const v = game.vehicles[k]; if (!v) continue;
+    const vd = v.x * cx + v.z * cz;
+    if (vd < depth + 0.4) continue; // car is not closer to the camera
+    const lat = Math.abs((x - v.x) * lx + (z - v.z) * lz);
+    if (lat < 3.4) return true;
+  }
+  return false;
+}
+function findSetupSpot(type) {
+  const T = ITEM_TYPES[type];
+  let best = null, bestScore = -Infinity;
+  const rx = world.pad.rx - 1.2, rz = world.pad.rz - 1.2;
+  for (let x = -rx; x <= rx; x += 0.7) {
+    for (let z = -rz; z <= rz; z += 0.7) {
+      if ((x * x) / (rx * rx) + (z * z) / (rz * rz) > 1) continue;
+      for (const rot of [0, Math.PI / 2, 0.5]) {
+        if (!placementValid(type, x, z, rot, null)) continue;
+        let score = 0;
+        const df = Math.hypot(x - world.fire.x, z - world.fire.z);
+        const dtb = Math.hypot(x - world.table.x, z - world.table.z);
+        if (df < 3.2 || dtb < 3.0) score -= 8;
+        score += Math.min(df, 8) * 0.15;
+        let carD = 99;
+        for (const k of ['jeep', 'subaru']) {
+          const v = game.vehicles[k]; if (!v) continue;
+          carD = Math.min(carD, Math.hypot(x - v.x, z - v.z));
+        }
+        score += Math.min(carD, 9) * 0.55;
+        if (carD < 4.2) score -= 6;
+        if (hiddenBehindCars(x, z)) score -= 14;
+        // prefer the far side of the pad from the entrance, and a little toward the camera so the tent reads clearly
+        score += -z * 0.12;
+        const towardCam = x * Math.sin(cam.yaw) + z * Math.cos(cam.yaw);
+        score += towardCam * 0.18;
+        // keep some open ground, not jammed on the rim
+        const rim = Math.sqrt((x * x) / (rx * rx) + (z * z) / (rz * rz));
+        if (rim > 0.86) score -= 2;
+        if (score > bestScore) { bestScore = score; best = { x, z, rot }; }
+      }
+    }
+  }
+  return best || findFreeSpot(type, null);
+}
 function findFreeSpot(type, near) {
   const T = ITEM_TYPES[type];
   if (T.onTable) return { x: world.table.x, z: world.table.z, rot: world.table.rot };
@@ -1166,7 +1284,7 @@ function startPlacing(type, movingItem) {
   let spot;
   if (movingItem) { spot = { x: movingItem.x, z: movingItem.z, rot: movingItem.rot }; movingItem.group.visible = false; }
   else {
-    spot = findFreeSpot(type, null);
+    spot = (game.phase === 'setup' && (type === 'tarp' || type === 'footprint' || type === 'tent')) ? findSetupSpot(type) : findFreeSpot(type, null);
     const under = type === 'tent' ? game.items.find(i => i.type === 'footprint') : type === 'footprint' ? game.items.find(i => i.type === 'tarp') : null;
     if (under && placementValid(type, under.x, under.z, under.rot, null)) spot = { x: under.x, z: under.z, rot: under.rot };
   }
@@ -1488,6 +1606,26 @@ function updateChar(c, dt, time) {
 
 // ---------------------------------------------------------------- camera
 const cam = { yaw: Math.PI * 0.22, yawTarget: Math.PI * 0.22, dist: 24, distTarget: 24, pitch: 0.78, focus: new THREE.Vector3(0, 0, 1.0) };
+const zoomLimits = { min: 16, max: 48 };
+// Distance at which the pad (plus a thin ring) fills most of the screen.
+function defaultDist() {
+  const yaw = Math.PI * 0.22;
+  const sp = Math.sin(cam.pitch);
+  const rx = world.pad.rx * 1.06 + 0.8, rz = world.pad.rz * 1.06 + 0.8;
+  let maxX = 0.1, maxY = 0.1;
+  for (let i = 0; i < 64; i++) {
+    const a = i / 64 * TAU;
+    const x = Math.cos(a) * rx, z = Math.sin(a) * rz - cam.focus.z;
+    const sx = x * Math.cos(yaw) - z * Math.sin(yaw);
+    const sy = -(x * Math.sin(yaw) + z * Math.cos(yaw)) * sp;
+    maxX = Math.max(maxX, Math.abs(sx));
+    maxY = Math.max(maxY, Math.abs(sy));
+  }
+  const halfH = viewH / 2;
+  const halfW = halfH * camera.aspect;
+  const need = Math.max(maxY / (halfH * 0.94), maxX / (halfW * 0.94));
+  return 24 * need;
+}
 function updateCamera(dt) {
   const dy = angDiff(cam.yaw, cam.yawTarget);
   cam.yaw += dy * Math.min(1, dt * 6);
@@ -1567,7 +1705,7 @@ canvas.addEventListener('pointermove', e => {
   if (gesture && gesture.type === 'pinch' && pointers.size >= 2) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
-    cam.distTarget = clamp(gesture.dist0 * gesture.d0 / Math.max(1, d), 13, 36);
+    cam.distTarget = clamp(gesture.dist0 * gesture.d0 / Math.max(1, d), zoomLimits.min, zoomLimits.max);
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
     const da = angDiff(gesture.ang0, ang);
     if (!gesture.turned && Math.abs(da) > 0.5) { rotateView(da > 0 ? -1 : 1); gesture.turned = true; }
@@ -1583,7 +1721,9 @@ canvas.addEventListener('pointermove', e => {
       gesture = { type: 'dragGhost', ox: p.x - downInfo.g.x, oz: p.z - downInfo.g.z };
     } else if (hit && hit.kind === 'vehicle' && (game.phase === 'park' || game.phase === 'sandbox')) {
       select({ kind: 'vehicle', ref: hit.ref });
-      gesture = { type: 'dragVehicle', v: hit.ref, ox: hit.ref.x - downInfo.g.x, oz: hit.ref.z - downInfo.g.z };
+      const vv = hit.ref;
+      if (vehicleValid(vv, vv.x, vv.z, vv.rot)) vv.lastGood = { x: vv.x, z: vv.z, rot: vv.rot };
+      gesture = { type: 'dragVehicle', v: vv, ox: vv.x - downInfo.g.x, oz: vv.z - downInfo.g.z };
     } else if (hit && hit.kind === 'item' && game.phase === 'sandbox') {
       select({ kind: 'item', ref: hit.ref });
       gesture = { type: 'dragItem', it: hit.ref, ox: hit.ref.x - downInfo.g.x, oz: hit.ref.z - downInfo.g.z, startX: hit.ref.x, startZ: hit.ref.z };
@@ -1617,12 +1757,20 @@ function endPointer(e) {
   pointers.delete(e.pointerId);
   if (gesture && gesture.type === 'pinch') { if (pointers.size === 0) gesture = null; return; }
   if (downInfo && !downInfo.moved) onTap(downInfo);
-  if (gesture && gesture.type === 'dragVehicle') { const v = gesture.v; if (!vehicleValid(v, v.x, v.z, v.rot)) toast('Overlapping - move it a bit'); untintVehicle(v); }
+  if (gesture && gesture.type === 'dragVehicle') {
+    const v = gesture.v;
+    if (!vehicleValid(v, v.x, v.z, v.rot)) {
+      toast('That spot overlaps something');
+      if (v.lastGood) { v.x = v.lastGood.x; v.z = v.lastGood.z; v.rot = v.lastGood.rot; syncVehicle(v); }
+    } else v.lastGood = { x: v.x, z: v.z, rot: v.rot };
+    untintVehicle(v);
+  }
+  if (gesture && gesture.type === 'rotate' && gesture.target && gesture.target.kind && game.vehicles[gesture.target.kind] === gesture.target) snapVehicleIfInvalid(gesture.target);
   downInfo = null; gesture = null;
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
-canvas.addEventListener('wheel', e => { e.preventDefault(); cam.distTarget = clamp(cam.distTarget * (e.deltaY > 0 ? 1.08 : 0.92), 13, 36); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.distTarget = clamp(cam.distTarget * (e.deltaY > 0 ? 1.08 : 0.92), zoomLimits.min, zoomLimits.max); }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 function applyRot(t) {
@@ -1677,9 +1825,18 @@ function onTap(info) {
 }
 
 // ---------------------------------------------------------------- buttons
+function snapVehicleIfInvalid(v) {
+  if (vehicleValid(v, v.x, v.z, v.rot)) { v.lastGood = { x: v.x, z: v.z, rot: v.rot }; untintVehicle(v); return; }
+  toast('That turn overlaps something');
+  if (v.lastGood) { v.x = v.lastGood.x; v.z = v.lastGood.z; v.rot = v.lastGood.rot; syncVehicle(v); }
+  untintVehicle(v);
+}
 function rotateCurrent(delta) {
   const t = handleTarget(); if (!t) return;
+  const isVeh = t.kind && game.vehicles[t.kind] === t;
+  if (isVeh && vehicleValid(t, t.x, t.z, t.rot)) t.lastGood = { x: t.x, z: t.z, rot: t.rot };
   t.rot += delta; applyRot(t);
+  if (isVeh) snapVehicleIfInvalid(t);
 }
 $('btnRotL').onclick = () => rotateCurrent(Math.PI / 12);
 $('btnRotR').onclick = () => rotateCurrent(-Math.PI / 12);
@@ -1720,13 +1877,20 @@ function newGame(variation, weather) {
   const J = game.vehicles.jeep, S = game.vehicles.subaru;
   J.x = -30; J.z = rz; J.rot = 0; J.arrived = false;
   S.x = -38; S.z = rz; S.rot = 0; S.arrived = false;
-  J.path = [{ x: world.spurX - 0.2, z: rz }, { x: -2.6, z: 3.6, via: true }, { x: -3.2, z: 2.6 }];
-  S.path = [{ x: world.spurX + 0.2, z: rz }, { x: 3.0, z: 3.8, via: true }, { x: 3.2, z: 2.8 }];
+  // park them side by side at the pad edge by the entrance, clear of the fire pit and table
+  const spots = arrivalSpots();
+  J.path = [{ x: world.spurX - 0.2, z: rz }, { x: world.spurX, z: world.pad.rz + 0.6, via: true }, spots.jeep];
+  S.path = [{ x: world.spurX + 0.2, z: rz }, { x: world.spurX, z: world.pad.rz + 0.6, via: true }, spots.subaru];
+  J.parkRot = spots.rot; S.parkRot = spots.rot;
   // make sure default spots are valid-ish: search
   syncVehicle(J); syncVehicle(S);
   game.phase = 'park'; game.setupStep = 0;
   removeCampers();
-  cam.yawTarget = Math.PI * 0.22; cam.distTarget = 24;
+  cam.yawTarget = Math.PI * 0.22;
+  cam.distTarget = defaultDist();
+  cam.dist = cam.distTarget;
+  zoomLimits.min = cam.distTarget * 0.55;
+  zoomLimits.max = cam.distTarget * 2.1;
   $('tip').classList.remove('hidden');
   $('tip').textContent = 'Drag a vehicle to move it. Use the round handle or the turn buttons to rotate it. Pinch to zoom, arrows to turn the view.';
   updateUI();
@@ -1740,7 +1904,8 @@ function updateArrivals(dt) {
       v.path.shift();
       if (!v.path.length) {
         v.arrived = true;
-        // face along x by default
+        if (v.parkRot !== undefined) { v.rot = v.parkRot; syncVehicle(v); }
+        v.lastGood = { x: v.x, z: v.z, rot: v.rot };
         if (k === 'jeep') select({ kind: 'vehicle', ref: v });
       }
       continue;
@@ -1752,11 +1917,34 @@ function updateArrivals(dt) {
     syncVehicle(v);
   }
 }
+function arrivalSpots() {
+  const rot = Math.PI / 2; // nose toward the site, length along z
+  const z0 = world.pad.rz - 3.6;
+  const base = world.spurX;
+  const cand = [];
+  for (const gap of [4.2, 5.0, 3.6]) {
+    cand.push({ jeep: { x: base - gap, z: z0 }, subaru: { x: base + gap, z: z0 } });
+    cand.push({ jeep: { x: base - gap - 1.5, z: z0 }, subaru: { x: base + gap - 1.5, z: z0 } });
+    cand.push({ jeep: { x: base - gap + 1.5, z: z0 }, subaru: { x: base + gap + 1.5, z: z0 } });
+  }
+  const J = game.vehicles.jeep, S = game.vehicles.subaru;
+  for (const c of cand) {
+    const jok = vehicleValid(J, c.jeep.x, c.jeep.z, rot);
+    // check subaru against jeep at its candidate spot
+    const sx = J.x, sz = J.z, sr = J.rot;
+    J.x = c.jeep.x; J.z = c.jeep.z; J.rot = rot;
+    const sok = vehicleValid(S, c.subaru.x, c.subaru.z, rot);
+    J.x = sx; J.z = sz; J.rot = sr;
+    if (jok && sok) return { jeep: c.jeep, subaru: c.subaru, rot };
+  }
+  return { jeep: { x: base - 4.2, z: z0 }, subaru: { x: base + 4.2, z: z0 }, rot };
+}
+
 function settleDefaultSpots() {
   // after arrival, nudge vehicles apart if overlapping
   const J = game.vehicles.jeep, S = game.vehicles.subaru;
   for (const v of [J, S]) {
-    if (vehicleValid(v, v.x, v.z, v.rot)) continue;
+    if (vehicleValid(v, v.x, v.z, v.rot)) { v.lastGood = { x: v.x, z: v.z, rot: v.rot }; continue; }
     outer: for (let r = 0.5; r < 6; r += 0.5) for (let a = 0; a < TAU; a += 0.4) {
       const x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
       if (vehicleValid(v, x, z, v.rot)) { v.x = x; v.z = z; syncVehicle(v); break outer; }
