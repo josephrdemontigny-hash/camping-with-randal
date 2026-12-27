@@ -129,7 +129,7 @@ sun.shadow.camera.left = -58; sun.shadow.camera.right = 58; sun.shadow.camera.to
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 140;
 sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03;
 scene.add(sun); scene.add(sun.target);
-const fireLight = new THREE.PointLight(0xff8a3a, 0, 9, 1.6);
+const fireLight = new THREE.PointLight(0xff8a3a, 0, 14, 1.5);
 scene.add(fireLight);
 
 // ---------------------------------------------------------------- world state
@@ -461,11 +461,12 @@ function updateTreeVisibility() {
   if (!world.trees) return;
   const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
   for (const t of world.trees) {
-    const along = t.x * fx + t.z * fz;
-    const side = Math.abs(t.x * fz - t.z * fx);
+    const dx = t.x - cam.focus.x, dz = t.z - cam.focus.z;
+    const along = dx * fx + dz * fz;
+    const side = Math.abs(dx * fz - dz * fx);
     const corridor = camera.aspect < 1 ? 10.5 : 15;
-    t.mesh.visible = !(along > 5.0 && side < corridor && Math.hypot(t.x, t.z) < 34);
-    if (Math.hypot(t.x, t.z) >= 34 && along > 0) t.mesh.visible = true;
+    t.mesh.visible = !(along > 4.0 && side < corridor && Math.hypot(dx, dz) < 30);
+    if (Math.hypot(dx, dz) >= 30 && along > 0) t.mesh.visible = true;
   }
 }
 function updateRain(dt) {
@@ -1313,11 +1314,13 @@ function confirmPlacing() {
     it = game.items.find(i => i.id === p.movingId);
     it.x = p.x; it.z = p.z; it.rot = p.rot; it.group.position.set(p.x, 0, p.z); it.group.rotation.y = p.rot; it.group.visible = true;
     scene.remove(p.group); game.placing = null;
-    select({ kind: 'item', ref: it });
+    if (window.story && window.story.active) { window.story.onPlaced(it, true); select(null); }
+    else select({ kind: 'item', ref: it });
   } else {
     it = addItem(p.type, p.x, p.z, p.rot);
     scene.remove(p.group); game.placing = null;
     if (game.phase === 'setup') onSetupPlaced(it);
+    else if (window.story && window.story.active) { window.story.onPlaced(it, false); select(null); }
     else select({ kind: 'item', ref: it });
   }
   audio.init();
@@ -1375,7 +1378,7 @@ function updateUI() {
 
   const rotatable = !!p || (!!s && !(s.kind === 'item' && ITEM_TYPES[s.ref.type].onTable));
   show('btnRotL', rotatable); show('btnRotR', rotatable);
-  show('btnPlace', !!p); show('btnCancel', !!p && game.phase === 'sandbox');
+  show('btnPlace', !!p); show('btnCancel', !!p && (game.phase === 'sandbox' || game.phase === 'story'));
   show('btnPickup', !p && !!s && s.kind === 'item'); show('btnDelete', !p && !!s && s.kind === 'item');
   show('btnGear', !p && !!s && s.kind === 'vehicle' && s.ref.kind === 'subaru' && game.phase === 'sandbox');
   show('btnDone', game.phase === 'park');
@@ -1683,6 +1686,7 @@ canvas.addEventListener('pointerdown', e => {
   audio.init();
   canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (window.story && window.story.active && !game.placing) { window.story.pointerDown(e); return; }
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     gesture = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), dist0: cam.distTarget, ang0: Math.atan2(b.y - a.y, b.x - a.x), turned: false };
@@ -1700,6 +1704,7 @@ canvas.addEventListener('pointerdown', e => {
   }
 });
 canvas.addEventListener('pointermove', e => {
+  if (window.story && window.story.active && !game.placing && window.story.ownsPointer(e)) { window.story.pointerMove(e); return; }
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (gesture && gesture.type === 'pinch' && pointers.size >= 2) {
@@ -1753,6 +1758,7 @@ canvas.addEventListener('pointermove', e => {
   }
 });
 function endPointer(e) {
+  if (window.story && window.story.active && window.story.ownsPointer(e)) { window.story.pointerUp(e); pointers.delete(e.pointerId); return; }
   if (!pointers.has(e.pointerId)) return;
   pointers.delete(e.pointerId);
   if (gesture && gesture.type === 'pinch') { if (pointers.size === 0) gesture = null; return; }
@@ -1804,6 +1810,7 @@ function onTap(info) {
   const hit = info.hit;
   const p = game.placing;
   if (hit && hit.kind === 'char') { showName(hit.ref); return; }
+  if (p && window.story && window.story.active) { window.story.onPlaceTap(info); return; }
   if (p) {
     // tap to move ghost there
     if (!ITEM_TYPES[p.type].onTable && info.g) { p.x = info.g.x; p.z = info.g.z; updateGhost(); updateUI(); }
@@ -1850,9 +1857,9 @@ $('btnMenuClose').onclick = () => closeMenu();
 $('btnCamL').onclick = () => rotateView(1);
 $('btnCamR').onclick = () => rotateView(-1);
 $('btnMute').onclick = () => { audio.init(); audio.setMuted(!audio.muted); $('btnMute').textContent = audio.muted ? 'Muted' : 'Sound on'; };
-$('btnNew').onclick = () => { newGame(); };
+$('btnNew').onclick = () => { if (window.story && window.story.active) window.story.restart(); else newGame(); };
 $('tip').onclick = () => $('tip').classList.add('hidden');
-$('btnStart').onclick = () => { $('start').classList.add('hidden'); audio.init(); game.started = true; };
+$('btnStart').onclick = () => { $('start').classList.add('hidden'); audio.init(); game.started = true; if (window.story) window.story.begin(); };
 
 // ---------------------------------------------------------------- new game / vehicles arrival
 function pickWeather() {
@@ -1994,15 +2001,20 @@ function frame() {
   updateArrivals(dt);
   if (!settled && game.vehicles.jeep && game.vehicles.jeep.arrived && game.vehicles.subaru.arrived) { settled = true; settleDefaultSpots(); }
   if (game.vehicles.jeep && (!game.vehicles.jeep.arrived || !game.vehicles.subaru.arrived)) settled = false;
-  for (const c of chars) updateChar(c, dt, elapsed);
-  updateCamera(dt);
-  updateTreeVisibility();
-  updateRain(dt);
-  updateDay(dt, elapsed);
+  const st = window.story && window.story.active ? window.story : null;
+  if (st) st.update(dt, elapsed);
+  else for (const c of chars) updateChar(c, dt, elapsed);
+  if (st && st.mode === 'drive') { st.renderDrive(); }
+  else {
+    if (!st) updateCamera(dt);
+    updateTreeVisibility();
+    updateRain(dt);
+    if (st) st.updateLight(dt, elapsed); else updateDay(dt, elapsed);
+    updateNameTag();
+    if (rotHandle.visible) rotHandle.rotation.y = elapsed * 0.8;
+    renderer.render(scene, camera);
+  }
   audio.update(dt);
-  updateNameTag();
-  if (rotHandle.visible) rotHandle.rotation.y = elapsed * 0.8;
-  renderer.render(scene, camera);
 }
 
 // ---------------------------------------------------------------- boot
@@ -2029,5 +2041,10 @@ window.camp = {
   startPlacing,
   rotateCurrent,
   openMenu,
+  core: { THREE, scene, camera, renderer, game, world, cam, chars, sun, hemi, fireLight, itemsGroup, vehiclesGroup, charsGroup,
+    ITEM_TYPES, VARIATIONS, C, M, mat, addItem, removeItem, startPlacing, cancelPlacing, confirmPlacing, placementValid, vehicleValid,
+    syncVehicle, openMenu, closeMenu, updateUI, updateGhost, select, blockedForWalker, circleObb, obbOverlap, toast, show, spawnCampers,
+    setEmilyRain, applyWeather, pickAt, groundAt, newGame, buildFireFx: makeFireFx, inWater, findFreeSpot, rotateCurrent, audio,
+    getFireFx: () => fireFx, siteGroup: () => siteGroup, updateChar, buildPerson, buildLuna, buildSubaru, resize },
   state() { return { phase: game.phase, weather: world.weather, variation: world.variation, setupStep: game.setupStep, placing: game.placing ? game.placing.type : null, items: game.items.map(i => ({ id: i.id, type: i.type, x: +i.x.toFixed(2), z: +i.z.toFixed(2), rot: +i.rot.toFixed(2) })), vehicles: Object.fromEntries(Object.entries(game.vehicles).map(([k, v]) => [k, { x: +v.x.toFixed(2), z: +v.z.toFixed(2), rot: +v.rot.toFixed(2), arrived: v.arrived }])) }; },
 };

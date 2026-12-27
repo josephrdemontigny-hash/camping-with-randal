@@ -63,16 +63,57 @@ button[disabled] { opacity: 0.45; }
   #tip { top: calc(env(safe-area-inset-top, 0px) + 62px); }
 }
 @media (max-width: 380px) { #prompt { font-size: 14px; } button { font-size: 16px; } }
+
+/* ---- v4 story mode ---- */
+#topbtns { margin-left: auto; }
+#objective { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 8px; padding: 8px 12px; font-size: 16px; font-weight: 650; line-height: 1.35; max-width: 60vw; }
+#objective .when { display: block; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: #e8c98f; font-weight: 700; }
+#objective .goal { display: block; }
+#objective .goal::before { content: '\25B8 '; color: #f2c27a; }
+#dlg { position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 74px); pointer-events: auto; cursor: pointer;
+  background: #fbf6e8; color: #2a2118; border: 3px solid #3b2a1c; border-radius: 14px; box-shadow: 0 0 0 3px #fbf6e8, 0 0 0 5px #8a6a45, 0 10px 26px rgba(0,0,0,0.4);
+  padding: 16px 18px 14px; min-height: 92px; font-size: 19px; line-height: 1.38; }
+#dlg .who { position: absolute; top: -17px; left: 16px; background: #3b2a1c; color: #f8e7c4; font-weight: 800; font-size: 15px; padding: 3px 12px; border-radius: 9px; letter-spacing: 0.02em; }
+#dlg .txt { white-space: pre-wrap; }
+#dlg .next { position: absolute; right: 14px; bottom: 6px; color: #a8552a; font-size: 16px; animation: bob 0.9s infinite alternate; }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(4px); } }
+#bubble { position: absolute; transform: translate(-50%, -100%); max-width: 230px; background: #fbf6e8; color: #2a2118; border: 2px solid #3b2a1c; border-radius: 12px; padding: 7px 11px; font-size: 16px; line-height: 1.3; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+#bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -7px; border: 7px solid transparent; border-top-color: #3b2a1c; border-bottom: 0; }
+#bubble b { display: block; font-size: 12px; color: #a8552a; text-transform: uppercase; letter-spacing: 0.04em; }
+#card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+#card .inner { text-align: center; padding: 18px 30px; background: rgba(18, 16, 14, 0.62); border-radius: 18px; }
+#card h2 { margin: 0; font-size: 32px; color: #f6d59a; font-weight: 800; }
+#card p { margin: 6px 0 0; font-size: 18px; color: #f4e8cf; }
+#fade { position: absolute; inset: 0; background: #0b0d10; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+#choice { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px; pointer-events: auto; display: flex; flex-direction: column; gap: 8px; min-width: 250px; max-width: 92vw; }
+#choice h2 { margin: 0 0 4px; font-size: 18px; text-align: center; color: #f2c27a; }
+#choice .hint { font-size: 14px; color: #e8c98f; text-align: center; margin: -4px 0 2px; }
+#driveui { position: absolute; inset: 0; pointer-events: none; }
+#driveui .banner { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); padding: 8px 14px; font-size: 16px; font-weight: 700; text-align: center; max-width: 80vw; }
+#driveui .banner small { display: block; font-weight: 500; color: #e8c98f; font-size: 13px; margin-top: 2px; }
+#btnSkip { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; }
+#btnPull { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); font-size: 24px; padding: 12px 30px; min-height: 60px; animation: pulse 0.9s infinite alternate; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 rgba(242,194,122,0.7); } to { box-shadow: 0 0 0 12px rgba(242,194,122,0); } }
+#steerHint { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 18px; font-size: 15px; color: rgba(255,245,225,0.85); text-shadow: 0 1px 3px #000; }
+#aimui { position: absolute; inset: 0; pointer-events: none; }
+#aimui .banner { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); padding: 8px 14px; font-size: 16px; font-weight: 700; text-align: center; }
+#endcard { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 12, 14, 0.7); pointer-events: auto; }
+#endcard .box { padding: 20px; text-align: center; max-width: 92vw; }
+#endcard h1 { margin: 0 0 8px; color: #f2c27a; font-size: 28px; }
+#endcard p { font-size: 18px; line-height: 1.35; }
+#actions { z-index: 5; }
+#dlg { z-index: 4; }
+#storyActions { position: absolute; left: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100vw - 16px); }
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <div id="ui">
   <div id="top">
-    <div id="prompt" class="panel">Park the vehicles<span class="sub" id="promptSub">Drag each vehicle to park it</span></div>
+    <div id="prompt" class="panel hidden">Park the vehicles<span class="sub" id="promptSub">Drag each vehicle to park it</span></div>
     <div id="topbtns">
       <button id="btnMute" class="small" aria-label="Mute">Sound on</button>
-      <button id="btnNew" class="small">New campsite</button>
+      <button id="btnNew" class="small">New weekend</button>
     </div>
   </div>
   <div id="tip" class="panel">Drag a vehicle to move it. Use the round handle or the turn buttons to rotate it. Pinch to zoom, arrows to turn the view.</div>
@@ -94,17 +135,33 @@ button[disabled] { opacity: 0.45; }
     <h2><span>Randal's Subaru &middot; gear</span><button id="btnMenuClose" class="small">Close</button></h2>
     <div id="menuGrid"></div>
   </div>
+
+  <div id="objective" class="panel hidden"><span class="when" id="objWhen"></span><span class="goal" id="objGoal"></span></div>
+  <div id="dlg" class="hidden"><span class="who" id="dlgWho"></span><div class="txt" id="dlgTxt"></div><span class="next">&#9660;</span></div>
+  <div id="bubble" class="hidden"></div>
+  <div id="card" class="hidden"><div class="inner"><h2 id="cardTitle"></h2><p id="cardSub"></p></div></div>
+  <div id="choice" class="panel hidden"></div>
+  <div id="driveui" class="hidden">
+    <div class="banner panel" id="driveBanner"></div>
+    <button id="btnSkip" class="small">Skip &#9654;</button>
+    <button id="btnPull" class="primary hidden">Pull in</button>
+    <div id="steerHint"><span>&#9664; hold left to steer</span><span>hold right to steer &#9654;</span></div>
+  </div>
+  <div id="aimui" class="hidden"><div class="banner panel" id="aimBanner">Tap the grouse to take the shot</div></div>
+  <div id="endcard" class="hidden"><div class="box panel"><h1>Home again</h1><p id="endText"></p><button id="btnAgain" class="primary">Another weekend</button></div></div>
+  <div id="fade"></div>
   <div id="toast" class="panel hidden"></div>
   <div id="nametag" class="panel hidden"></div>
   <div id="start">
     <div class="box panel">
       <h1>Camping with Randal</h1>
-      <p>A cozy BC campsite. Park the Jeep and the Subaru, help Randal set up his tent, then make the camp your own.</p>
-      <button id="btnStart" class="primary">Start camping</button>
+      <p>Drive Randal's Subaru down the forest road to find a campsite, then spend a cozy weekend camping with Joseph, Emily and Luna.</p><p style="font-size:16px;color:#e8c98f">Tap the ground to walk. Tap things and people to use them or chat.</p>
+      <button id="btnStart" class="primary">Start the weekend</button>
     </div>
   </div>
 </div>
 <div id="loading">Loading...</div>
 <script type="module" src="game.js"></script>
+<script type="module" src="story.js"></script>
 </body>
 </html>

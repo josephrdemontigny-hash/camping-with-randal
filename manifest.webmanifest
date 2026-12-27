@@ -1,7 +1,7 @@
 {
   "name": "Camping with Randal",
   "short_name": "Camping",
-  "description": "A cozy retro camping sandbox in BC with Joseph, Emily, Randal and Luna.",
+  "description": "A cozy playable camping weekend in BC with Randal, Joseph, Emily and Luna.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
